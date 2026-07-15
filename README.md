@@ -1,4 +1,4 @@
-# CG Automation
+# Raw2Reel
 
 ![Python Version](https://img.shields.io/badge/python-3.10%2B-blue)
 ![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey)
@@ -26,12 +26,14 @@ El programa ejecuta los siguientes pasos de forma secuencial:
 ## 🚀 Instalación
 
 1. Clona este repositorio:
+
 ```bash
-git clone https://github.com/tu-usuario/cgautomation.git
-cd cgautomation
+git clone https://github.com/Edixon0602/raw2reel.git
+cd raw2reel
 ```
 
 2. Crea y activa un entorno virtual:
+
 ```bash
 # En Windows:
 python -m venv venv
@@ -43,21 +45,22 @@ source venv/bin/activate
 ```
 
 3. Instala las dependencias:
+
 ```bash
 pip install -r requirements.txt
 ```
 
-*Nota: La primera vez que ejecutes el programa, se descargará automáticamente el modelo de lenguaje Whisper (aprox. 400 MB).*
+_Nota: La primera vez que ejecutes el programa, se descargará automáticamente el modelo de lenguaje Whisper (aprox. 400 MB)._
 
 ## 🎬 Uso de B-Rolls
 
-Puedes colocar tus recursos visuales en cualquier carpeta (ej. `./mis_brolls`). 
+Puedes colocar tus recursos visuales en cualquier carpeta (ej. `./mis_brolls`).
 El motor funciona haciendo coincidir las palabras que dices en el video con el nombre del archivo.
 
 **Ejemplo:**
-Si dices *"Si tienes un buen CRM instalado..."*, el sistema buscará en la carpeta de B-Rolls un archivo llamado `crm.mp4` o `crm.jpg`. Si lo encuentra, lo colocará encima del video exactamente en ese clip.
+Si dices _"Si tienes un buen CRM instalado..."_, el sistema buscará en la carpeta de B-Rolls un archivo llamado `crm.mp4` o `crm.jpg`. Si lo encuentra, lo colocará encima del video exactamente en ese clip.
 
-*Los espacios y los guiones en los nombres de archivo se separan internamente, así que `crm-software.mp4` también coincidirá.*
+_Los espacios y los guiones en los nombres de archivo se separan internamente, así que `crm-software.mp4` también coincidirá._
 
 ## 💻 Comandos CLI
 
@@ -68,6 +71,7 @@ python src/main.py edit mi_video.MOV
 ```
 
 Con una carpeta específica de b-rolls:
+
 ```bash
 python src/main.py edit mi_video.MOV --brolls ./mis_brolls
 ```
@@ -87,21 +91,22 @@ python src/main.py edit video.MOV \
   --max-transitions 5
 ```
 
-| Parámetro | Default | Descripción |
-|---|---|---|
-| `--silence-thresh` | `-40` | Umbral de silencio en dBFS. (Ej. -35 es más estricto, -50 cortará menos). |
-| `--silence-pad` | `0.15` | Segundos de *padding* añadidos al inicio/fin de cada segmento de voz para que los cortes no suenen ahogados. |
-| `--min-silence` | `300` | Duración mínima en milisegundos para considerar un espacio como silencio. |
-| `--model` | `small` | Tamaño del modelo Whisper para detectar tomas repetidas (`tiny`, `base`, `small`, `medium`). |
-| `--similarity` | `0.6` | Umbral (0.0-1.0) para descartar una toma. Si coincide en un 60% con la siguiente, se descarta. |
-| `--zoom` | `1.15` | Factor de escala para los cortes de cámara alternos (ej. `1.15` = 115%). |
-| `--max-transitions` | `3` | Número máximo de transiciones cinéticas (Glitch, Smash Cut, Whip Pan) a insertar aleatoriamente. |
+| Parámetro           | Default | Descripción                                                                                                  |
+| ------------------- | ------- | ------------------------------------------------------------------------------------------------------------ |
+| `--silence-thresh`  | `-40`   | Umbral de silencio en dBFS. (Ej. -35 es más estricto, -50 cortará menos).                                    |
+| `--silence-pad`     | `0.15`  | Segundos de _padding_ añadidos al inicio/fin de cada segmento de voz para que los cortes no suenen ahogados. |
+| `--min-silence`     | `300`   | Duración mínima en milisegundos para considerar un espacio como silencio.                                    |
+| `--model`           | `small` | Tamaño del modelo Whisper para detectar tomas repetidas (`tiny`, `base`, `small`, `medium`).                 |
+| `--similarity`      | `0.6`   | Umbral (0.0-1.0) para descartar una toma. Si coincide en un 60% con la siguiente, se descarta.               |
+| `--zoom`            | `1.15`  | Factor de escala para los cortes de cámara alternos (ej. `1.15` = 115%).                                     |
+| `--max-transitions` | `3`     | Número máximo de transiciones cinéticas (Glitch, Smash Cut, Whip Pan) a insertar aleatoriamente.             |
 
 ## 🤝 Contribuir
 
-¡Las contribuciones son bienvenidas! Si deseas mejorar la precisión de los filtros, añadir transiciones adicionales usando las matemáticas de Numpy, o paralelizar el renderizado, siéntete libre de hacer un *fork* y enviar un PR.
+¡Las contribuciones son bienvenidas! Si deseas mejorar la precisión de los filtros, añadir transiciones adicionales usando las matemáticas de Numpy, o paralelizar el renderizado, siéntete libre de hacer un _fork_ y enviar un PR.
 
 Por favor, asegúrate de que cualquier cambio nuevo sea compatible con el uso en CPU.
 
 ## 📜 Notas
-Este proyecto es libre y *open source*.
+
+Este proyecto es libre y _open source_.
