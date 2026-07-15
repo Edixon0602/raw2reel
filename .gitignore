@@ -1,0 +1,26 @@
+# Entorno virtual
+venv/
+.venv/
+
+# Videos y audios (nunca subir al repo)
+*.MOV
+*.mov
+*.mp4
+*.wav
+*.m4a
+
+# Outputs generados
+output/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# Archivos temporales del procesamiento
+temp-*.m4a
+temp_*.wav
+temp_filter_audio.wav
+temp_subtitle_audio.wav
+temp_pydub_audio.wav
