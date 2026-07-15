@@ -1,6 +1,6 @@
 import os
 import difflib
-from moviepy import VideoFileClip
+import re
 
 try:
     from faster_whisper import WhisperModel
@@ -13,62 +13,58 @@ class TakeFilter:
             raise ImportError("faster-whisper no está instalado. Ejecuta: pip install faster-whisper")
         print(f"Cargando modelo de IA para análisis de audio ({model_size})...")
         self.model = WhisperModel(model_size, device="cpu", compute_type=compute_type)
+        self.full_audio_segments = []
 
-    def _transcribe_clip(self, clip: VideoFileClip) -> str:
-        temp_audio = "temp_filter_audio.wav"
-        if clip.audio is None:
-            return ""
-            
-        clip.audio.write_audiofile(temp_audio, logger=None)
-        
-        # Transcribir usando faster-whisper
-        segments, info = self.model.transcribe(temp_audio, beam_size=1)
-        text = " ".join([segment.text for segment in segments]).strip()
-        
-        if os.path.exists(temp_audio):
-            os.remove(temp_audio)
-            
-        return text
+    def transcribe_full_audio(self, audio_path: str):
+        """Transcribe el audio completo una sola vez, guardando timestamps por palabra."""
+        print(f"Transcribiendo audio completo de {audio_path}...")
+        segments, _ = self.model.transcribe(
+            audio_path,
+            beam_size=1,
+            word_timestamps=True
+        )
+        self.full_audio_segments = []
+        for segment in segments:
+            for word in segment.words:
+                self.full_audio_segments.append({
+                    "text": word.word.strip(),
+                    "start": word.start,
+                    "end": word.end
+                })
+        print(f"Transcripción completa. Se encontraron {len(self.full_audio_segments)} palabras.")
+
+    def _get_text_for_clip(self, clip_start: float, clip_end: float) -> str:
+        """Extrae el texto de las palabras que caen dentro del rango del clip."""
+        words = []
+        for w in self.full_audio_segments:
+            # Tolerancia de 0.1s en los bordes
+            if w["start"] >= clip_start - 0.1 and w["start"] <= clip_end + 0.1:
+                words.append(w["text"])
+        return " ".join(words).strip()
 
     def _calculate_word_overlap(self, text_a: str, text_b: str) -> float:
-        import re
         words_a = [w for w in re.findall(r'\b\w+\b', text_a.lower()) if len(w) > 2]
         words_b = [w for w in re.findall(r'\b\w+\b', text_b.lower()) if len(w) > 2]
         
-        if not words_a:
+        if not words_a or not words_b:
             return 0.0
             
-        match_count = sum(1 for w in words_a if w in words_b)
-        return match_count / len(words_a)
+        matcher = difflib.SequenceMatcher(None, words_a, words_b)
+        return matcher.ratio()
 
-    def _is_filler_take(self, text: str) -> bool:
-        FILLERS = {
-            'eh', 'este', 'em', 'mm', 'hmm', 'bueno', 'pues', 'o', 'a', 'y',
-            'mira', 'oye', 'osea', 'o sea', 'es decir', 'o sea que',
-            'básicamente', 'literalmente', 'tipo', 'como que', 'o no',
-            'verdad', 'no sé', 'digamos', 'claro que', 'y bueno', 'bueno mira'
-        }
-        import re
-        words = [w for w in re.findall(r'\b\w+\b', text.lower()) if len(w) > 1]
-        
-        substance_words = [w for w in words if w not in FILLERS]
-        if len(substance_words) <= 3 and len(words) > 0:
-            return True
-        return False
+    # Eliminada la funcion _is_filler_take por ser demasiado agresiva
 
-    def remove_bad_takes(self, clips: list, similarity_threshold: float = 0.6):
+    def remove_bad_takes(self, clips: list, original_durations: list, similarity_threshold: float = 0.75):
         """
-        Returns a tuple: (filtered_clips, clip_texts)
+        original_durations: list of tuples (clip_start_in_original, clip_end_in_original)
         """
         print(f"Analizando {len(clips)} tomas con IA para detectar repeticiones...")
-        if not clips or len(clips) == 1:
-            text = self._transcribe_clip(clips[0]) if clips else ""
-            return clips, [text]
+        if not clips or not self.full_audio_segments:
+            return clips, [""] * len(clips)
             
         texts = []
-        for i, clip in enumerate(clips):
-            print(f"  > Escuchando toma {i+1}/{len(clips)}...")
-            text = self._transcribe_clip(clip)
+        for i, (clip_start, clip_end) in enumerate(original_durations):
+            text = self._get_text_for_clip(clip_start, clip_end)
             texts.append(text)
             
         bad_takes = set()
@@ -81,22 +77,32 @@ class TakeFilter:
                 continue
                 
             text_a = texts[i].lower().strip()
-            if len(text_a) < 5 or self._is_filler_take(text_a):
-                print(f"Toma {i+1} descartada por ser muletilla o muy corta.")
+            clip_dur = original_durations[i][1] - original_durations[i][0]
+            
+            # Protección de clips (>4s)
+            if clip_dur > 4.0:
+                i += 1
+                continue
+
+            if len(text_a) < 2:
+                print(f"Toma {i+1} descartada por no contener texto reconocible.")
                 bad_takes.add(i)
                 i += 1
                 continue
                 
             for j in range(i + 1, min(i + 1 + lookahead, len(clips))):
+                clip_j_dur = original_durations[j][1] - original_durations[j][0]
+                if clip_j_dur > 4.0:
+                    continue # No comparar contra clips que seguro son buenos
+
                 text_b = texts[j].lower().strip()
-                if len(text_b) < 5:
+                if len(text_b) < 2:
                     continue
                     
-                overlap_ab = self._calculate_word_overlap(text_a, text_b)
-                overlap_ba = self._calculate_word_overlap(text_b, text_a)
+                overlap = self._calculate_word_overlap(text_a, text_b)
                 
-                if overlap_ab >= 0.6 or overlap_ba >= 0.8:
-                    print(f"Toma {i+1} coincide con Toma {j+1} (Overlap AB: {overlap_ab:.2f}, BA: {overlap_ba:.2f}). Descartando intento fallido.")
+                if overlap >= similarity_threshold:
+                    print(f"Toma {i+1} coincide con Toma {j+1} (Overlap: {overlap:.2f}). Descartando intento fallido.")
                     for k in range(i, j):
                         bad_takes.add(k)
                     break
@@ -109,7 +115,7 @@ class TakeFilter:
                 filtered_clips.append(clip)
                 filtered_texts.append(texts[i])
             else:
-                clip.close()
+                pass # No hacer clip.close() porque comparten el mismo archivo base y corrompe los demas
                 
         print(f"Se eliminaron {len(bad_takes)} tomas fallidas. Quedan {len(filtered_clips)} clips.")
         return filtered_clips, filtered_texts

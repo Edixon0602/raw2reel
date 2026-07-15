@@ -1,11 +1,10 @@
 import os
 from pathlib import Path
-from moviepy import concatenate_videoclips
+from moviepy import concatenate_videoclips, VideoFileClip
 from .silence_remover import SilenceRemover
 from .dynamic_editor import DynamicEditor
 from .broll_engine import BRollEngine
 from .take_filter import TakeFilter
-from .color_grader import ColorGrader
 
 class VideoProcessor:
     def __init__(
@@ -27,9 +26,7 @@ class VideoProcessor:
             zoom_factor=zoom_factor,
             max_transitions=max_transitions
         )
-        self.broll_engine = BRollEngine()
         self.take_filter = TakeFilter(model_size=model_size)
-        self.color_grader = ColorGrader()
         
         self.similarity_threshold = similarity_threshold
         
@@ -44,28 +41,37 @@ class VideoProcessor:
         output_name = f"{input_path.stem}_edited{input_path.suffix}"
         output_path = self.output_dir / output_name
         
-        # 1. Cortar silencios → lista de clips
-        clips = self.silence_remover.get_clips(str(input_path))
+        # 0. Extraer audio completo y transcribir UNA sola vez (Optimización masiva)
+        print("Extrayendo audio completo para transcripción global...")
+        temp_audio = "temp_full_audio.wav"
+        video_temp = VideoFileClip(str(input_path))
+        if video_temp.audio:
+            video_temp.audio.write_audiofile(temp_audio, logger=None)
+            self.take_filter.transcribe_full_audio(temp_audio)
+            if os.path.exists(temp_audio):
+                os.remove(temp_audio)
+        video_temp.close()
+
+        # 1. Cortar silencios → lista de clips y sus intervalos originales
+        clips, intervals = self.silence_remover.get_clips(str(input_path))
         
         # 2. Filtrar tomas repetidas + obtener transcripciones de cada clip bueno
         clips, clip_texts = self.take_filter.remove_bad_takes(
             clips,
+            original_durations=intervals,
             similarity_threshold=self.similarity_threshold
         )
         
-        # 3. Insertar B-Rolls con contexto (usando transcripción para keyword matching)
-        broll_engine = BRollEngine(brolls_dir) if brolls_dir else self.broll_engine
-        clips = broll_engine.apply_brolls(clips, clip_texts)
+        # 3. Insertar B-Rolls con contexto (solo si se especificó una carpeta)
+        if brolls_dir:
+            broll_engine = BRollEngine(brolls_dir)
+            clips = broll_engine.apply_brolls(clips, clip_texts)
         
         # 4. Jump cuts dinámicos: zoom progresivo + fades + flash cuts
         clips = self.dynamic_editor.apply_jump_cuts(clips)
         
-        # 5. Color grade sutil al video completo
-        print("Aplicando color grade...")
-        clips = [self.color_grader.apply(c) for c in clips]
-        
-        # 6. Concatenar y renderizar
-        print("Concatenando y renderizando video final...")
+        # 5. Concatenar y renderizar (Color Grade eliminado para maxima velocidad)
+        print("Renderizando video final a máxima velocidad...")
         final_video = concatenate_videoclips(clips)
         
         final_video.write_videofile(
@@ -73,7 +79,9 @@ class VideoProcessor:
             codec="libx264",
             audio_codec="aac",
             temp_audiofile="temp-audio.m4a",
-            remove_temp=True
+            remove_temp=True,
+            preset="ultrafast",
+            threads=4
         )
         print("Renderizado completado exitosamente.")
         

@@ -5,6 +5,11 @@ from editor.video_processor import VideoProcessor
 app = typer.Typer(help="CG Automation - Creador de Contenido Automático (Edición)")
 console = Console()
 
+@app.callback()
+def callback():
+    """CG Automation - Creador de Contenido Automático (Edición)"""
+    pass
+
 @app.command()
 def edit(
     video_path: str = typer.Argument(..., help="Ruta al video crudo"),

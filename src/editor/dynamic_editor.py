@@ -19,7 +19,7 @@ class DynamicEditor:
             frame = get_frame(t)
             if frame.dtype != np.uint8:
                 frame = np.clip(frame, 0, 255).astype(np.uint8)
-            img = Image.fromarray(frame).resize((new_w, new_h), Image.BILINEAR)
+            img = Image.fromarray(frame).resize((new_w, new_h), Image.NEAREST)
             arr = np.array(img)
             x0 = (new_w - w) // 2
             y0 = (new_h - h) // 2
@@ -27,7 +27,7 @@ class DynamicEditor:
 
         return clip.transform(make_frame)
 
-    def _horizontal_motion_blur(self, frame: np.ndarray, shift_px: int, samples: int = 8) -> np.ndarray:
+    def _horizontal_motion_blur(self, frame: np.ndarray, shift_px: int, samples: int = 4) -> np.ndarray:
         if shift_px == 0:
             return frame
         
@@ -60,7 +60,7 @@ class DynamicEditor:
                 return frame
             progress = (t - transition_start_a) / duration
             shift = -int(MAX_SHIFT * progress)
-            return self._horizontal_motion_blur(frame, shift, samples=8)
+            return self._horizontal_motion_blur(frame, shift, samples=4)
         
         new_clip_a = clip_a.transform(make_frame_a)
         
@@ -72,7 +72,7 @@ class DynamicEditor:
                 return frame
             progress = t / duration
             shift = -int(MAX_SHIFT * (1.0 - progress))
-            return self._horizontal_motion_blur(frame, shift, samples=8)
+            return self._horizontal_motion_blur(frame, shift, samples=4)
         
         new_clip_b = clip_b.transform(make_frame_b)
         
@@ -91,7 +91,7 @@ class DynamicEditor:
             progress = (t - trans_start_a) / duration
             scale = 1.0 + 0.6 * progress
             nW, nH = int(W * scale), int(H * scale)
-            img = Image.fromarray(frame).resize((nW, nH), Image.LANCZOS)
+            img = Image.fromarray(frame).resize((nW, nH), Image.BILINEAR)
             arr = np.array(img)
             x0, y0 = (nW - W) // 2, (nH - H) // 2
             return arr[y0:y0+H, x0:x0+W]
@@ -105,7 +105,7 @@ class DynamicEditor:
             progress = t / duration
             scale = 1.6 - 0.6 * progress
             nW, nH = int(W * scale), int(H * scale)
-            img = Image.fromarray(frame).resize((nW, nH), Image.LANCZOS)
+            img = Image.fromarray(frame).resize((nW, nH), Image.BILINEAR)
             arr = np.array(img)
             x0, y0 = (nW - W) // 2, (nH - H) // 2
             return arr[y0:y0+H, x0:x0+W]

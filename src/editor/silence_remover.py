@@ -9,7 +9,7 @@ class SilenceRemover:
         self.silence_thresh = silence_thresh
         self.padding = padding
 
-    def get_clips(self, input_path: str) -> list:
+    def get_clips(self, input_path: str) -> tuple[list, list]:
         if not os.path.exists(input_path):
             raise FileNotFoundError(f"El video {input_path} no existe.")
             
@@ -24,7 +24,7 @@ class SilenceRemover:
             os.remove(temp_audio)
         else:
             print("El video no tiene audio. Devolviendo el video entero.")
-            return [video]
+            return [video], [(0, video.duration)]
         
         # Encontrar intervalos con habla
         nonsilent_ranges = detect_nonsilent(
@@ -38,7 +38,7 @@ class SilenceRemover:
         
         if not nonsilent_ranges:
             print("No se encontró audio que supere el umbral. Revisa el silence_thresh.")
-            return [video]
+            return [video], [(0, video.duration)]
 
         # Convertir a segundos con padding
         speaking_intervals = []
@@ -56,4 +56,4 @@ class SilenceRemover:
                 end = video.duration
             clips.append(video.subclipped(start, end))
             
-        return clips
+        return clips, speaking_intervals
